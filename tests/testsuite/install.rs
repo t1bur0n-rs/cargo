@@ -3276,3 +3276,172 @@ im-a-teapot = "deny"
 "#]])
         .run();
 }
+
+#[cargo_test]
+fn install_from_basic() {
+    pkg("foo", "0.0.1");
+
+    let env_toml = paths::root().join("env.toml");
+    fs::write(
+        &env_toml,
+        r#"
+[[crates]]
+name = "foo"
+"#,
+    )
+        .unwrap();
+
+    cargo_process("install --from")
+        .arg(&env_toml)
+        .with_stderr_data(str![[r#"
+[UPDATING] `dummy-registry` index
+[DOWNLOADING] crates ...
+[DOWNLOADED] foo v0.0.1 (registry `dummy-registry`)
+[INSTALLING] foo v0.0.1
+[COMPILING] foo v0.0.1
+[FINISHED] `release` profile [optimized] target(s) in [ELAPSED]s
+[INSTALLING] [ROOT]/home/.cargo/bin/foo[EXE]
+[INSTALLED] package `foo v0.0.1` (executable `foo[EXE]`)
+[WARNING] be sure to add `[ROOT]/home/.cargo/bin` to your PATH to be able to run the installed binaries
+[SUMMARY] Successfully installed: foo
+
+"#]])
+        .run();
+
+    assert_has_installed_exe(paths::cargo_home(), "foo");
+}
+
+#[cargo_test]
+fn install_from_continue_on_failure() {
+    pkg("foo", "0.0.1");
+
+    let env_toml = paths::root().join("env.toml");
+    fs::write(
+        &env_toml,
+        r#"
+[[crates]]
+name = "fake-crate-that-doesnt-exist"
+
+[[crates]]
+name = "foo"
+"#,
+    )
+        .unwrap();
+
+    cargo_process("install --from")
+        .arg(&env_toml)
+        .with_status(101)
+        .with_stderr_data(str![[r#"
+[UPDATING] `dummy-registry` index
+[DOWNLOADING] crates ...
+[DOWNLOADED] foo v0.0.1 (registry `dummy-registry`)
+[INSTALLING] foo v0.0.1
+[COMPILING] foo v0.0.1
+[FINISHED] `release` profile [optimized] target(s) in [ELAPSED]s
+[INSTALLING] [ROOT]/home/.cargo/bin/foo
+[INSTALLED] package `foo v0.0.1` (executable `foo`)
+[WARNING] be sure to add `[ROOT]/home/.cargo/bin` to your PATH to be able to run the installed binaries
+[SUMMARY] Successfully installed: foo
+[ERROR] could not find `fake-crate-that-doesnt-exist` in registry `crates-io` with version `*`
+[SUMMARY] Failed to install: fake-crate-that-doesnt-exist
+[ERROR] some crates failed to install
+
+"#]])
+        .run();
+
+    assert_has_installed_exe(paths::cargo_home(), "foo");
+    assert_has_not_installed_exe(paths::cargo_home(), "fake-crate-that-doesnt-exist");
+}
+
+#[cargo_test]
+fn install_from_missing_file() {
+    cargo_process("install --from nonexistent.toml")
+        .with_status(101)
+        .with_stderr_data(str![[r#"
+[ERROR] [NOT_FOUND]
+
+"#]])
+        .run();
+}
+
+#[cargo_test]
+fn install_from_with_features() {
+    Package::new("foo", "0.0.1")
+        .feature("bar", &[])
+        .file("src/lib.rs", "")
+        .file(
+            "src/main.rs",
+            r#"extern crate foo; fn main() {}"#,
+        )
+        .publish();
+
+    let env_toml = paths::root().join("env.toml");
+    fs::write(
+        &env_toml,
+        r#"
+[[crates]]
+name = "foo"
+features = ["bar"]
+"#,
+    )
+        .unwrap();
+
+    cargo_process("install --from")
+        .arg(&env_toml)
+        .with_stderr_data(str![[r#"
+[UPDATING] `dummy-registry` index
+[DOWNLOADING] crates ...
+[DOWNLOADED] foo v0.0.1 (registry `dummy-registry`)
+[INSTALLING] foo v0.0.1
+[COMPILING] foo v0.0.1
+[FINISHED] `release` profile [optimized] target(s) in [ELAPSED]s
+[INSTALLING] [ROOT]/home/.cargo/bin/foo[EXE]
+[INSTALLED] package `foo v0.0.1` (executable `foo[EXE]`)
+[WARNING] be sure to add `[ROOT]/home/.cargo/bin` to your PATH to be able to run the installed binaries
+[SUMMARY] Successfully installed: foo
+
+"#]])
+        .run();
+
+    assert_has_installed_exe(paths::cargo_home(), "foo");
+}
+
+#[cargo_test]
+fn export_basic() {
+    pkg("foo", "0.0.1");
+
+    cargo_process("install foo").run();
+
+    let export_path = paths::root().join("export.toml");
+    cargo_process("install --export")
+        .arg(&export_path)
+        .with_stderr_data(str![[r#"
+   Exporting env file to [ROOT]/export.toml
+
+"#]])
+        .run();
+
+    let contents = fs::read_to_string(&export_path).unwrap();
+    assert!(contents.contains("name = \"foo\""));
+}
+
+#[cargo_test]
+fn export_pinned() {
+    pkg("foo", "0.0.1");
+
+    cargo_process("install foo").run();
+
+    let export_path = paths::root().join("export_pinned.toml");
+    cargo_process("install --export")
+        .arg(&export_path)
+        .arg("--pinned")
+        .with_stderr_data(str![[r#"
+   Exporting env file to [ROOT]/export_pinned.toml
+
+"#]])
+        .run();
+
+    let contents = fs::read_to_string(&export_path).unwrap();
+    assert!(contents.contains("name = \"foo\""));
+    assert!(contents.contains("version = \"0.0.1\""));
+}

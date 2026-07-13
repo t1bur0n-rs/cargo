@@ -1,4 +1,4 @@
-use crate::sources::CRATES_IO_DOMAIN;
+ use crate::sources::CRATES_IO_DOMAIN;
 
 pub use self::cargo_clean::{CleanContext, CleanOptions, clean};
 pub use self::cargo_compile::unit_generator::UnitGenerator;
@@ -9,6 +9,7 @@ pub use self::cargo_compile::{
 pub use self::cargo_doc::{DocOptions, OutputFormat, doc};
 pub use self::cargo_fetch::{FetchOptions, fetch};
 pub use self::cargo_install::{install, install_list};
+ pub use self::cargo_install_env::EnvFile;
 pub use self::cargo_new::{NewOptions, NewProjectKind, VersionControl, init, new};
 pub use self::cargo_output_metadata::{ExportInfo, OutputMetadataOptions, output_metadata};
 pub use self::cargo_package::PackageMessageFormat;
@@ -79,6 +80,7 @@ pub(crate) mod registry;
 pub(crate) mod resolve;
 pub mod tree;
 mod vendor;
+pub(crate) mod cargo_install_env;
 
 /// Returns true if the dependency is either git or path, false otherwise
 /// Error if a git/path dep is transitive, but has no version (registry source).

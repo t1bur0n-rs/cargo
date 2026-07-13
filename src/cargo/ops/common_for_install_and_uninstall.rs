@@ -335,6 +335,19 @@ impl InstallTracker {
         self.save()?;
         Ok(())
     }
+
+    pub fn all_install_info(
+        &self,
+    ) -> impl Iterator<Item = (&PackageId, &BTreeSet<String>, bool, bool)> {
+        self.v2.installs.iter().map(|(pkg_id, info)| {
+            (
+                pkg_id,
+                &info.features,
+                info.all_features,
+                info.no_default_features,
+            )
+        })
+    }
 }
 
 impl CrateListingV1 {

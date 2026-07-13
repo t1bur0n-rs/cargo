@@ -131,6 +131,28 @@ treated as a caret requirement like Cargo dependencies are.</p>
 </dd>
 
 
+<dt class="option-term" id="option-cargo-install---from"><a class="option-anchor" href="#option-cargo-install---from"><code>--from</code> <em>file</em></a></dt>
+<dd class="option-desc"><p>Install crates from an <code>env.toml</code> file. Each crate is installed individually,
+continuing on failure and reporting a summary at the end. The file format uses TOML with
+<code>[[crates]]</code> entries supporting <code>name</code>, <code>version</code>, <code>locked</code>, <code>git</code>, <code>branch</code>, <code>tag</code>,
+<code>rev</code>, and <code>features</code> fields. Cannot be used with <code>--git</code>, <code>--path</code>, or individual crate arguments.</p>
+</dd>
+
+
+<dt class="option-term" id="option-cargo-install---export"><a class="option-anchor" href="#option-cargo-install---export"><code>--export</code> <em>file</em></a></dt>
+<dd class="option-desc"><p>Export all currently installed binary crates to an <code>env.toml</code> file suitable for use
+with <code>--from</code>. Features and git sources are preserved. The <code>locked</code> field is not tracked
+by Cargo's install metadata and must be set manually if needed.</p>
+</dd>
+
+
+<dt class="option-term" id="option-cargo-install---pinned"><a class="option-anchor" href="#option-cargo-install---pinned"><code>--pinned</code></a></dt>
+<dd class="option-desc"><p>When used with <code>--export</code>, includes the exact installed version for each crate.
+Useful for reproducible environment restores. Without this flag, exported crates
+have no version constraint and will install the latest available version.</p>
+</dd>
+
+
 <dt class="option-term" id="option-cargo-install--n"><a class="option-anchor" href="#option-cargo-install--n"><code>-n</code></a></dt>
 <dt class="option-term" id="option-cargo-install---dry-run"><a class="option-anchor" href="#option-cargo-install---dry-run"><code>--dry-run</code></a></dt>
 <dd class="option-desc"><p>(unstable) Perform all checks without installing.</p>
@@ -478,6 +500,18 @@ details on environment variables that Cargo reads.
 3. View the list of installed packages:
 
        cargo install --list
+
+4. Save your development environment to a file:
+
+       cargo install --export env.toml
+
+5. Restore your development environment on a new machine:
+
+       cargo install --from env.toml
+
+6. Export with pinned versions for reproducible restores:
+
+       cargo install --export env.toml --pinned
 
 ## SEE ALSO
 [cargo(1)](cargo.html), [cargo-uninstall(1)](cargo-uninstall.html), [cargo-search(1)](cargo-search.html), [cargo-publish(1)](cargo-publish.html)

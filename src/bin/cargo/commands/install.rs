@@ -72,6 +72,20 @@ pub fn cli() -> Command {
                         .filter(|path| path.join("Cargo.toml").exists()),
                 )),
         )
+        .arg(
+            opt("from", "Install crates from an env.toml file")
+                .value_name("FILE")
+                .conflicts_with_all(&["crate", "git", "path", "index", "registry", "version"]),
+        )
+        .arg(
+            opt("export", "Export installed crates to an env.toml file")
+                .value_name("FILE")
+                .conflicts_with_all(&["crate", "git", "path", "index", "registry", "version", "from"])
+        )
+        .arg(
+            flag("pinned", "Pin exact versions when exporting")
+                .requires("export")
+        )
         .arg(opt("root", "Directory to install packages into").value_name("DIR"))
         .arg(flag("force", "Force overwriting existing crates or binaries").short('f'))
         .arg_dry_run("Perform all checks without installing (unstable)")
@@ -235,6 +249,24 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
 
     if args.flag("list") {
         ops::install_list(root, gctx)?;
+    } else if let Some(from) = args.get_one::<String>("from") {
+        let path = std::path::Path::new(from);
+        let env_file = ops::EnvFile::load(path)?;
+        env_file.install(
+            gctx,
+            root,
+            &compile_opts,
+            args.flag("force"),
+            args.flag("no-track"),
+            args.dry_run(),
+        )?;
+    } else if let Some(export_path) = args.get_one::<String>("export") {
+      ops::EnvFile::export(
+          gctx,
+          root,
+          std::path::Path::new(export_path),
+          args.flag("pinned"),
+      )?;
     } else {
         ops::install(
             gctx,
