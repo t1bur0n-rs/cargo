@@ -8,7 +8,7 @@ use std::{env, fmt, fs};
 use crate::core::compiler::{CompileKind, DefaultExecutor, Executor, UnitOutput};
 use crate::core::{Dependency, Edition, Package, PackageId, SourceId, Target, Workspace};
 use crate::ops::{CompileFilter, Packages};
-use crate::ops::{FilterRule, common_for_install_and_uninstall::*};
+use crate::ops::{common_for_install_and_uninstall::*, FilterRule};
 use crate::sources::source::Source;
 use crate::sources::{GitSource, PathSource, SourceConfigMap};
 use crate::util::context::FeatureUnification;
@@ -16,7 +16,7 @@ use crate::util::errors::CargoResult;
 use crate::util::{Filesystem, GlobalContext, Rustc};
 use crate::{drop_println, ops};
 
-use anyhow::{Context as _, bail};
+use anyhow::{bail, Context as _};
 use cargo_util::paths;
 use cargo_util_schemas::core::PartialVersion;
 use cargo_util_terminal::report::Level;
@@ -24,6 +24,9 @@ use itertools::Itertools;
 use semver::VersionReq;
 use tempfile::Builder as TempFileBuilder;
 use tracing::debug;
+
+pub(crate) mod install_env;
+pub use install_env::{EnvFile, to_toml_format, to_json_format, export};
 
 struct Transaction {
     bins: Vec<PathBuf>,
@@ -659,7 +662,7 @@ impl<'gctx> InstallablePackage<'gctx> {
 
 fn get_rustup_toolchain_source() -> Option<RustupToolchainSource> {
     #[expect(clippy::disallowed_methods, reason = "consistency with rustup")]
-    let source = std::env::var("RUSTUP_TOOLCHAIN_SOURCE").ok()?;
+    let source = env::var("RUSTUP_TOOLCHAIN_SOURCE").ok()?;
     let source = match source.as_str() {
         "default" => RustupToolchainSource::Default,
         "env" => RustupToolchainSource::Environment,
@@ -945,15 +948,13 @@ fn make_ws_rustc_target<'gctx>(
 }
 
 /// Display a list of installed binaries.
-pub fn install_list(dst: Option<&str>, gctx: &GlobalContext) -> CargoResult<()> {
+pub fn install_list(dst: Option<&str>, gctx: &GlobalContext, format: bool) -> CargoResult<()> {
     let root = resolve_root(dst, gctx)?;
     let tracker = InstallTracker::load(gctx, &root)?;
-    for (k, v) in tracker.all_installed_bins() {
-        drop_println!(gctx, "{}:", k);
-        for bin in v {
-            drop_println!(gctx, "    {}", bin);
-        }
-    }
+    let crates = EnvFile::installed_crates(tracker, true);
+
+    drop_println!(gctx, "{}", if format { to_json_format(&crates)? } else { to_toml_format(&crates)? });
+
     Ok(())
 }
 
@@ -967,7 +968,7 @@ fn remove_orphaned_bins(
     dst: &Path,
     dry_run: bool,
 ) -> CargoResult<()> {
-    let filter = ops::CompileFilter::new_all_targets();
+    let filter = CompileFilter::new_all_targets();
     let all_self_names = exe_names(pkg, &filter);
     let mut to_remove: HashMap<PackageId, BTreeSet<String>> = HashMap::default();
     // For each package that we stomped on.

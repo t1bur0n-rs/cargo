@@ -86,14 +86,20 @@ pub fn cli() -> Command {
             flag("pinned", "Pin exact versions when exporting")
                 .requires("export")
         )
+        .arg(
+            flag(
+            "list",
+            "List all installed packages, their versions, and their features. Default format is toml",
+            )
+        )
+        .arg(
+            flag("json", "Output list format as JSON instead of TOML format")
+                .requires("list")
+        )
         .arg(opt("root", "Directory to install packages into").value_name("DIR"))
         .arg(flag("force", "Force overwriting existing crates or binaries").short('f'))
         .arg_dry_run("Perform all checks without installing (unstable)")
         .arg(flag("no-track", "Do not save tracking information"))
-        .arg(flag(
-            "list",
-            "List all installed packages and their versions",
-        ))
         .arg_ignore_rust_version()
         .arg_message_format()
         .arg_silent_suggestion()
@@ -248,7 +254,7 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
     }
 
     if args.flag("list") {
-        ops::install_list(root, gctx)?;
+        ops::install_list(root, gctx, args.flag("json"))?;
     } else if let Some(from) = args.get_one::<String>("from") {
         let path = std::path::Path::new(from);
         let env_file = ops::EnvFile::load(path)?;
@@ -261,12 +267,12 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
             args.dry_run(),
         )?;
     } else if let Some(export_path) = args.get_one::<String>("export") {
-      ops::EnvFile::export(
-          gctx,
-          root,
-          std::path::Path::new(export_path),
-          args.flag("pinned"),
-      )?;
+        ops::export(
+            gctx,
+            root,
+            std::path::Path::new(export_path),
+            args.flag("pinned"),
+        )?;
     } else {
         ops::install(
             gctx,
